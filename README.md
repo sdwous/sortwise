@@ -21,3 +21,20 @@ Photo recognition, per-city rules (what your MRF actually accepts), QR codes on 
 bins, dorm/office leaderboards.
 
 Built for Arbiter Hacks V1 — Theme Track: Rethinking Waste.
+
+## Features
+- 27-family curated rules engine with word-boundary, longest-match classification
+  (so "candy" never matches "can"), stream + reason + prep steps per item
+- Measured impact dashboard: items, kg diverted, CO2e avoided, contamination
+  events prevented, monthly goal, last-7-days chart
+- Pilot simulator: scale your sorting rate to a dorm/office of 10–1,000 people
+- Autocomplete, example chips, copyable impact summary, localStorage persistence
+- Accessible (aria-live verdicts, focus states), mobile-first, zero external requests
+
+## How it was built
+Single self-contained `index.html` (no build, no backend, no dependencies),
+deployed as a static site. Impact factors are EPA WARM-style estimates.
+
+## Measuring success (pilot)
+Correct-sort rate (spot audits), kilograms diverted per week, and contamination
+events avoided per week — all three tracked in-app from day one.
