@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SortWise — recycle right, measure the impact</title>
+<style>
+:root{--bg:#0a1410;--card:#12211a;--ink:#ecfff4;--mut:#9fc7b2;--acc:#3ddc84;--warn:#ffd166;--bad:#ff7b7b}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,Segoe UI,Roboto,sans-serif;background:radial-gradient(900px 500px at 85% -10%,#173d2a,var(--bg));color:var(--ink)}
+.wrap{max-width:1020px;margin:auto;padding:28px 18px 60px}
+.logo{font-weight:800;font-size:24px}.logo span{color:var(--acc)}
+h1{font-size:38px;line-height:1.12;margin:28px 0 10px;max-width:740px}
+.sub{color:var(--mut);font-size:17px;line-height:1.55;max-width:720px}
+.grid{display:grid;grid-template-columns:1.15fr .85fr;gap:18px;margin-top:26px}@media(max-width:820px){.grid{grid-template-columns:1fr}h1{font-size:30px}}
+.card{background:var(--card);border:1px solid #1e3a2c;border-radius:18px;padding:22px}
+.card h2{margin:0 0 8px;font-size:19px}.mut{color:var(--mut);line-height:1.55;font-size:14.5px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.chip{border:1px solid #2a5240;background:#0d1d15;color:var(--ink);border-radius:999px;padding:8px 14px;cursor:pointer;font-size:14px}
+.chip:hover{border-color:var(--acc)}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #2a5240;background:#0b1a12;color:var(--ink);font-size:15px}
+.verdict{border-radius:14px;padding:16px;margin-top:16px;display:none;line-height:1.55}
+.verdict.recycle{background:#0f2e1e;border:1px solid var(--acc)}
+.verdict.compost{background:#2e2a0f;border:1px solid var(--warn)}
+.verdict.hazard{background:#33161a;border:1px solid var(--bad)}
+.verdict.landfill{background:#1c2430;border:1px solid #5b6b80}
+.verdict b{font-size:18px}
+.kv{display:flex;justify-content:space-between;padding:9px 0;border-bottom:1px dashed #244434;font-size:14.5px}
+.bar{height:12px;background:#0b1a12;border-radius:999px;overflow:hidden;margin:8px 0 4px}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--acc),#b6ff5e);width:0;transition:width .5s}
+button{background:var(--acc);border:0;color:#06160d;font-weight:800;padding:12px 18px;border-radius:12px;cursor:pointer;width:100%;font-size:15px;margin-top:10px}
+.log{font-size:13.5px;color:var(--mut);line-height:1.7;max-height:180px;overflow:auto}
+footer{color:var(--mut);font-size:13px;margin-top:32px;line-height:1.6}
+</style></head><body><div class="wrap">
+<div class="logo">Sort<span>Wise</span></div>
+<h1>Most recycling fails at the bin, not the plant. SortWise fixes the 3-second decision.</h1>
+<p class="sub">Contamination is the #1 reason recyclable loads get landfilled. SortWise tells you exactly where an item goes —
+recycle, compost, hazardous, or landfill — why, and how to prep it, then tracks the CO₂e and landfill mass you divert.</p>
+
+<div class="grid">
+<section class="card">
+<h2>What are you throwing away?</h2>
+<input id="q" placeholder="Type an item… e.g. pizza box, battery, plastic bottle" oninput="classify(this.value)">
+<div class="chips" id="chips"></div>
+<div class="verdict" id="verdict"></div>
+<button id="logbtn" style="display:none">Log this item to my impact</button>
+</section>
+
+<section class="card">
+<h2>Your measured impact</h2>
+<div class="kv"><span>Items sorted correctly</span><b id="n">0</b></div>
+<div class="kv"><span>Diverted from landfill</span><b id="kg">0.00 kg</b></div>
+<div class="kv"><span>CO₂e avoided (est.)</span><b id="co2">0.00 kg</b></div>
+<div class="kv"><span>Contamination avoided</span><b id="cont">0 items</b></div>
+<p class="mut" style="margin-top:14px">Goal: divert 10 kg this month</p>
+<div class="bar"><i id="goalbar"></i></div>
+<p class="mut" id="goaltext">0% of goal</p>
+<h2 style="margin-top:18px">Recent sorts</h2>
+<div class="log" id="log">Nothing logged yet — classify an item to start.</div>
+</section>
+</div>
+<footer>How we measure success: correct-sort rate, kg diverted, and contamination events avoided — the three numbers a
+campus, office or city pilot can audit weekly. Roadmap: photo recognition, local rules per city (what your MRF actually accepts),
+QR codes on public bins, and team leaderboards for dorms and offices. Built for Arbiter Hacks V1 — Theme Track: Rethinking Waste.</footer>
+</div>
+<script>
+// Curated rules engine: material + condition -> stream, prep steps, impact factors.
+// Factors: avg item mass (kg) and CO2e avoided per kg diverted (EPA WARM-style estimates).
+const RULES=[
+ {k:['pizza box','greasy cardboard','food-soiled'],item:'Greasy pizza box',stream:'compost',title:'♻ Compost it (or landfill if no compost)',why:'Grease-soaked cardboard contaminates paper recycling — one greasy box can downgrade a whole bale. Clean, dry parts can be torn off and recycled.',prep:'Tear off clean lid → recycle. Greasy base → compost.',kg:.12,co2:.9,cont:1},
+ {k:['battery','batteries','lithium'],item:'Battery',stream:'hazard',title:'⚠ Hazardous — never bin it',why:'Lithium batteries cause fires in collection trucks and MRFs. They need dedicated e-waste handling.',prep:'Tape terminals, drop at e-waste / battery collection point.',kg:.05,co2:2.5,cont:1},
+ {k:['plastic bottle','pet bottle','water bottle'],item:'PET plastic bottle',stream:'recycle',title:'♻ Recycle it',why:'PET (#1) is the most widely accepted plastic and has strong end-markets.',prep:'Empty, rinse lightly, cap back on, do not crush flat.',kg:.03,co2:1.5,cont:0},
+ {k:['plastic bag','grocery bag','film'],item:'Plastic bag / film',stream:'landfill',title:'🗑 Not curbside — store drop-off',why:'Film tangles MRF sorting machinery and shuts lines down.',prep:'Clean dry bags → supermarket film drop-off. Otherwise landfill.',kg:.01,co2:.8,cont:1},
+ {k:['glass jar','glass bottle','jar'],item:'Glass jar/bottle',stream:'recycle',title:'♻ Recycle it',why:'Glass recycles endlessly without quality loss.',prep:'Rinse, remove metal lid (recycle separately), labels can stay.',kg:.2,co2:.3,cont:0},
+ {k:['can','aluminium','aluminum','tin'],item:'Metal can',stream:'recycle',title:'♻ Recycle it',why:'Aluminium recycling saves ~95% of the energy of new production.',prep:'Rinse. Leave pull-tab attached.',kg:.015,co2:9,cont:0},
+ {k:['coffee cup','paper cup'],item:'Takeaway coffee cup',stream:'landfill',title:'🗑 Landfill (usually)',why:'The plastic lining makes most cups non-recyclable in standard MRFs.',prep:'Lid → check local rules. Cup → landfill unless a cup scheme exists.',kg:.02,co2:.5,cont:1},
+ {k:['food','banana','apple core','leftovers','eggshell'],item:'Food scraps',stream:'compost',title:'♻ Compost it',why:'Food in landfill generates methane; composted it becomes soil carbon.',prep:'No meat/dairy in home compost; municipal organics accept all.',kg:.15,co2:.6,cont:0},
+ {k:['cardboard','box','carton'],item:'Clean cardboard',stream:'recycle',title:'♻ Recycle it',why:'Clean corrugated cardboard is a high-value recycling stream.',prep:'Flatten, remove tape/plastic windows, keep dry.',kg:.25,co2:.9,cont:0},
+ {k:['phone','laptop','electronics','cable','charger'],item:'E-waste',stream:'hazard',title:'⚠ E-waste collection',why:'Contains recoverable metals and hazardous components; landfill leaches toxins.',prep:'Wipe data, use e-waste drop-off or retailer take-back.',kg:.4,co2:12,cont:1},
+ {k:['clothes','shirt','textile','shoes'],item:'Textiles',stream:'recycle',title:'♻ Donate / textile bank',why:'Textiles in landfill decompose slowly and waste reusable fibre.',prep:'Wearable → donate. Worn out → textile recycling bank.',kg:.3,co2:3.5,cont:0},
+ {k:['styrofoam','polystyrene','foam'],item:'Styrofoam / EPS',stream:'landfill',title:'🗑 Landfill',why:'EPS is rarely accepted curbside and breaks into microplastic.',prep:'Check for EPS drop-off events; otherwise landfill.',kg:.02,co2:1.2,cont:1},
+];
+const EXAMPLES=['Pizza box','Battery','Plastic bottle','Plastic bag','Glass jar','Coffee cup','Banana peel','Cardboard box','Old phone','Old shirt'];
+let current=null;
+const state=JSON.parse(localStorage.getItem('sortwise')||'{"n":0,"kg":0,"co2":0,"cont":0,"log":[]}');
+function save(){localStorage.setItem('sortwise',JSON.stringify(state));render()}
+function render(){
+ document.getElementById('n').textContent=state.n;
+ document.getElementById('kg').textContent=state.kg.toFixed(2)+' kg';
+ document.getElementById('co2').textContent=state.co2.toFixed(2)+' kg';
+ document.getElementById('cont').textContent=state.cont+' items';
+ const pct=Math.min(100,state.kg/10*100);
+ document.getElementById('goalbar').style.width=pct+'%';
+ document.getElementById('goaltext').textContent=pct.toFixed(0)+'% of goal';
+ document.getElementById('log').innerHTML=state.log.length?state.log.slice(-8).reverse().map(x=>'• '+x).join('<br>'):'Nothing logged yet — classify an item to start.';
+}
+function classify(text){
+ const t=(text||'').toLowerCase().trim(); const v=document.getElementById('verdict'); const btn=document.getElementById('logbtn');
+ if(t.length<3){v.style.display='none';btn.style.display='none';current=null;return}
+ const rule=RULES.find(r=>r.k.some(k=>t.includes(k)));
+ current=rule||{item:text,stream:'landfill',title:'🗑 When in doubt, landfill',why:'Wish-cycling unknown items contaminates recycling loads. Check your local council guide for this item.',prep:'Search your city waste guide before recycling.',kg:.1,co2:.2,cont:1};
+ v.className='verdict '+current.stream; v.style.display='block';
+ v.innerHTML='<b>'+current.title+'</b><br>'+current.why+'<br><br><b>Prep:</b> '+current.prep+
+   '<br><span style="opacity:.8">Diverts ~'+current.kg+' kg · avoids ~'+(current.kg*current.co2).toFixed(2)+' kg CO₂e</span>';
+ btn.style.display='block';
+}
+document.getElementById('chips').innerHTML=EXAMPLES.map(e=>'<button class="chip" onclick="document.getElementById(\'q\').value=\''+e+'\';classify(\''+e+'\')">'+e+'</button>').join('');
+document.getElementById('logbtn').onclick=()=>{ if(!current)return;
+ state.n++; state.kg+=current.kg; state.co2+=current.kg*current.co2; state.cont+=current.cont;
+ state.log.push(current.item+' → '+current.stream); save();
+};
+render();
+</script></body></html>
